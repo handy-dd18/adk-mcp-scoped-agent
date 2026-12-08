@@ -5,7 +5,7 @@ Nothing in this folder was executed when the sample was built; treat the scripts
 
 ## Steps
 
-1. Create a throwaway project. Use mock services and test users only.
+1. Create a throwaway project with `scripts/create_project.sh` (set `BILLING_ACCOUNT` and `ORG_ID`). Use mock services and test users only.
 2. Deploy the MCP server to Cloud Run with `scripts/deploy_mcp.sh` (unauthenticated access is off).
 3. Deploy the agent to Agent Runtime with an agent identity, and register the MCP server in Agent Registry.
 4. Put Agent Gateway in front of the MCP server in dry-run mode, then switch to enforced mode.

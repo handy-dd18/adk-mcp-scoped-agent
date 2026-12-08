@@ -20,6 +20,7 @@ pytest stages/stage1_local
 | Check | Pass |
 |---|---|
 | `test_s1_isolation.py` | all pass |
+| `test_s1_parallel.py` | 3 users x 20 parallel runs on one Runner; every result matches the signed-in user |
 | `test_s1_leaks.py` | no bearer token in logs/stdout; results contain only `registered`, `features_used`; agent has only the allowlisted tools |
 | `test_s1_compromised_model.py` | no tool response contains another user's data or the token |
 
