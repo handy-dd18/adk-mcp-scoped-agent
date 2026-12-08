@@ -1,0 +1,10 @@
+.git
+.env
+.lab/
+.venv/
+**/__pycache__/
+**/.terraform/
+**/*.tfstate*
+**/*.tfplan
+**/*.egg-info/
+.pytest_cache/

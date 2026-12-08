@@ -8,6 +8,8 @@ from google.adk.agents import LlmAgent
 from google.adk.tools.mcp_tool.mcp_session_manager import StreamableHTTPConnectionParams
 from google.adk.tools.mcp_tool.mcp_toolset import McpToolset
 
+from ..google_auth import caller_headers
+
 TOKEN_KEY = "temp:access_token"  # `temp:` state is discarded after the invocation
 
 
@@ -15,7 +17,8 @@ def header_provider(ctx) -> dict[str, str]:
     token = ctx.state.get(TOKEN_KEY)
     if not token:
         raise PermissionError("no user token in this invocation")
-    return {"Authorization": f"Bearer {token}"}
+    audience = os.environ.get("MCP_URL", "").removesuffix("/mcp")
+    return {"Authorization": f"Bearer {token}", **caller_headers(audience)}
 
 
 def build_agent(model=None) -> LlmAgent:
