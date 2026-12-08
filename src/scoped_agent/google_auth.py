@@ -8,29 +8,26 @@ import time
 
 import google.auth
 import google.auth.transport.requests
-import httpx
 import jwt
+from google.auth import impersonated_credentials
 from google.oauth2 import id_token
 
 _cache: dict[str, tuple[str, float]] = {}
 
 
 def _fetch(audience: str) -> str:
-    """With INVOKER_SA, ask IAM for an ID token of that account (Agent Identity has no metadata ID token)."""
+    """With INVOKER_SA, ask IAM for an ID token of that account. An Agent Identity token is bound to the
+    agent's certificate, so the call must use mTLS; google-auth does that, a plain HTTP client gets 401."""
     sa = os.environ.get("INVOKER_SA")
     request = google.auth.transport.requests.Request()
     if not sa:
         return id_token.fetch_id_token(request, audience)
-    creds, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
+    scopes = ["https://www.googleapis.com/auth/cloud-platform"]
+    source, _ = google.auth.default(scopes=scopes)
+    target = impersonated_credentials.Credentials(source_credentials=source, target_principal=sa, target_scopes=scopes)
+    creds = impersonated_credentials.IDTokenCredentials(target, target_audience=audience, include_email=True)
     creds.refresh(request)
-    r = httpx.post(
-        f"https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/{sa}:generateIdToken",
-        headers={"Authorization": f"Bearer {creds.token}"},
-        json={"audience": audience, "includeEmail": True},
-        timeout=20,
-    )
-    r.raise_for_status()
-    return r.json()["token"]
+    return creds.token
 
 
 def caller_headers(audience: str) -> dict[str, str]:

@@ -3,7 +3,7 @@
 set -euo pipefail
 : "${PROJECT_ID:?}"
 fail=0
-for sa in $(gcloud iam service-accounts list --project "$PROJECT_ID" --format='value(email)'); do
+for sa in $(gcloud iam service-accounts list --project "$PROJECT_ID" --filter="email:${PREFIX:-lab-a07}-" --format='value(email)'); do
   n=$(gcloud iam service-accounts keys list --iam-account "$sa" --managed-by=user --format='value(name)' | wc -l)
   if [ "$n" -gt 0 ]; then echo "FAIL: $sa has $n user-managed key(s)"; fail=1; fi
 done

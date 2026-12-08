@@ -1,24 +1,41 @@
-# Stage 2: GCP test project
+# Stage 2: Google Cloud
 
-Goal: confirm the design works on managed identity and gateway enforcement, in a project separate from production.
-Nothing in this folder was executed when the sample was built; treat the scripts as templates.
+Mock services and test users only. Every Cloud Run service requires IAM; nothing is public.
 
-## Steps
+```
+test user (ID token) -> relay -> Agent Runtime -> [Agent Gateway] -> MCP server -> issuer (Cloud KMS) -> ShopService / LearnService
+```
 
-1. Create a throwaway project with `scripts/create_project.sh` (set `BILLING_ACCOUNT` and `ORG_ID`). Use mock services and test users only.
-2. Deploy the MCP server to Cloud Run with `scripts/deploy_mcp.sh` (unauthenticated access is off).
-3. Deploy the agent to Agent Runtime with an agent identity, and register the MCP server in Agent Registry.
-4. Put Agent Gateway in front of the MCP server in dry-run mode, then switch to enforced mode.
-   Follow Google's current codelabs ("Secure AI Agent MCP Tools with Agent Gateway",
-   "Governing agentic workloads with Agent Gateway") for the exact commands; they change faster than this repo.
-5. Replace the demo HS256 tokens with IdP-issued tokens and IdP-side token exchange.
+`Authorization` carries the user's token, `X-Serverless-Authorization` the caller's own identity for Cloud Run IAM.
 
-## Pass criteria
+## Files
 
-| Check | How | Pass |
-|---|---|---|
-| No long-lived keys | `scripts/check_no_sa_keys.sh` | PASS printed |
-| Unlisted MCP/tool is blocked | call it from the agent in dry-run, then enforced mode | logged in dry-run, denied when enforced |
-| Agent identity alone gets nothing | call the service API with the agent's own token | no user data returned |
-| Egress is restricted | from the agent runtime, call a non-allowlisted host | blocked |
-| Per-user isolation still holds | run `stages/stage1_local` tests against the deployed endpoints (point `MCP_URL` at it) | all pass |
+| Path | What it does |
+|---|---|
+| `terraform/` | service accounts, IAM, Cloud KMS key, Cloud Run services. `token_mode` selects `passthrough` or `issuer` |
+| `deploy/` | one container image for the relay, MCP server, issuer and services |
+| `gateway/gateway.sh` | Agent Gateway, dry-run and enforced policy, Agent Registry entries, per-tool grants |
+| `scripts/create_project.sh` | optional: a new project with the APIs enabled (not run; an existing project was used) |
+| `scripts/idp_users.py` | test users in Identity Platform, ID token claims |
+| `scripts/deploy_agent.py` | the agent on Agent Runtime; `VARIANT=gw` for the one behind the gateway |
+| `scripts/measure.py`, `direct.py` | isolation, sessions, token reuse |
+| `scripts/agent_reach.py` | what the agent's own identity can reach |
+| `scripts/search_telemetry.py`, `error_log_probe.py` | tokens and user data in logs and traces |
+
+`.env` holds `PROJECT_ID`, `REGION` and `PREFIX`, and `.lab/` holds passwords and raw logs. Both are git-ignored.
+
+## Limits to know
+
+- Agent Runtime allowed 30 queries per minute per region here, and one question uses 2. Space out the parallel runs.
+- `gemini-3.5-flash-lite` was not found in `us-central1`; the agent calls it in `global`.
+
+## Clean up
+
+```
+scripts/deploy_agent.py delete              # and again with VARIANT=gw
+gateway/gateway.sh delete
+terraform -chdir=terraform destroy
+scripts/idp_users.py delete
+```
+
+Results are in `../RESULTS.md`.
