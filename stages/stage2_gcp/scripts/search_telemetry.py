@@ -16,6 +16,8 @@ HOURS = float(sys.argv[1]) if len(sys.argv) > 1 else 3
 START = (datetime.now(timezone.utc) - timedelta(hours=HOURS)).strftime("%Y-%m-%dT%H:%M:%SZ")
 END = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 engines = [p.read_text().strip().split("/")[-1] for p in (ROOT / ".lab").glob("engine*")]
+gw = ROOT / ".lab" / "engine-gw"
+gw_engine = gw.read_text().strip().split("/")[-1] if gw.exists() else ""
 token = subprocess.check_output(["gcloud", "auth", "print-access-token"], text=True).strip()
 c = httpx.Client(headers={"Authorization": f"Bearer {token}", "x-goog-user-project": PROJECT}, timeout=60)
 
@@ -56,10 +58,20 @@ def scan(items, place):
                 print(f"    {k}: {v}")
 
 
+def source(e) -> str:
+    labels, kind = e["resource"]["labels"], e["resource"]["type"]
+    if labels.get("service_name"):
+        return labels["service_name"]
+    if "reasoning_engine_id" in labels:
+        return "agent runtime (gateway)" if labels["reasoning_engine_id"] == gw_engine else "agent runtime"
+    return "agent gateway" if kind.endswith("Gateway") else "IAP audit"
+
+
 def logs():
     flt = (
         f'timestamp>="{START}" AND (resource.labels.service_name=~"^{PREFIX}-" OR '
         + " OR ".join(f'resource.labels.reasoning_engine_id="{e}"' for e in engines)
+        + f' OR resource.labels.gateway_name:"{PREFIX}-gw" OR protoPayload.serviceName="iap.googleapis.com"'
         + ")"
     )
     out, page = [], None
@@ -98,7 +110,7 @@ def save(name, items):
 entries = logs()
 save("logs.json", entries)
 print("== Cloud Logging")
-scan(entries, lambda e: f"{e['resource']['labels'].get('service_name') or 'agent runtime'} / {e['logName'].split('/')[-1]}")
+scan(entries, lambda e: f"{source(e)} / {e['logName'].split('/')[-1]}")
 spans = traces()
 save("spans.json", spans)
 print("== Cloud Trace")

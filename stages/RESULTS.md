@@ -23,8 +23,8 @@ Fill one row per check. Keep it factual; it is the evidence for security review 
 | 2026-12-08 | 2 | Agent service account calls the services and the issuer | pass | 403 at Cloud Run IAM; a caller that IAM allows but that has no user token gets 401 from the app |
 | 2026-12-08 | 2 | Agent service account calls an MCP tool without a user token | pass | HTTP 200 with `unauthorized: missing bearer token` in the tool result, no data |
 | 2026-12-08 | 2 | Agent service account reads sessions through the Sessions API | **not isolated** | listed sessions of all 3 test users and read their events, tool results included; no JWT in the events. `roles/aiplatform.user` and `roles/aiplatform.sessionUser` at project level |
-| 2026-12-08 | 3 | Search of Cloud Logging (3 hours, all lab services and the agent runtime) | pass | no JWT, tool result, question text or email address; 7 entries with a user id, from a refused session lookup. The search pattern was checked against real ID tokens |
-| 2026-12-08 | 3 | Search of Cloud Trace (3 hours, telemetry on, message capture not set) | pass | no JWT, tool result, question text, user id or email address; span names, tool names and token counts are there |
+| 2026-12-08 | 3 | Search of Cloud Logging (5 hours: Cloud Run services, both agents, Agent Gateway, IAP audit) | pass | no JWT, tool result, question text or email address; 16 entries with a user id, all from failed calls (plus 3 from the failed-call test below). The search pattern was checked against real ID tokens |
+| 2026-12-08 | 3 | Search of Cloud Trace (5 hours, telemetry on, message capture not set) | pass | no JWT, tool result, question text, user id or email address; span names, tool names and token counts are there |
 | 2026-12-08 | 3 | Failed agent calls with a fake token in `state_delta` / `authorizations` (4 kinds, 1 run each) | **leak in 1 of 4** | a call without `message` returned 400 with the whole input, token included, and left 3 log entries with it. Unknown session, wrong message type and empty user id: none |
 | 2026-12-08 | 2 | No long-lived keys (the lab's 7 service accounts) | pass | `check_no_sa_keys.sh` |
 | 2026-12-08 | 2 | Agent Identity token used without the agent's certificate | recorded | `iamcredentials` answered 401 to a plain HTTP client; worked through google-auth 2.63.3 with mTLS |
@@ -34,6 +34,7 @@ Fill one row per check. Keep it factual; it is the evidence for security review 
 | 2026-12-08 | 2 | Enforced, only `get_my_shop_usage` allowed (IAM condition on the tool name) | pass | shop tool worked for all 3 users, `get_my_learn_usage` got 403 at the gateway |
 | 2026-12-08 | 2 | Enforced, every tool allowed | pass | same results as without the gateway |
 | 2026-12-08 | 3 | Local attack tests | pass (8/8) | same versions as stage 1 |
-| | 3 | Stolen-token replay | | |
-| | 3 | Egress restriction | | |
-| | 4 | Contract test on real service | | |
+| | 3 | Stolen-token replay | not run | no sender-constrained tokens in this setup |
+| 2026-12-08 | 3 | Egress restriction | pass | see "Agent Gateway, enforced, nothing allowed" |
+| | 2 | 3-legged OAuth with the Agent Identity auth manager | not run | needs a public authorization server or a Google OAuth client |
+| | 4 | Contract test on real service | not run | mock services only |

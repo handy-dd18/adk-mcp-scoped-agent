@@ -38,11 +38,17 @@ pip install -e ".[dev]"
 pytest
 ```
 
-The tests start the mock services and the MCP server locally and check that users A and B never see each other's data or sessions, that tokens are not logged, and that basic token attacks are rejected. Stages 2 to 4 (GCP, attacks that need real components, one real service) are templates and checklists.
+The tests start the mock services and the MCP server locally and check that users A and B never see each other's data or sessions, that tokens are not logged, and that basic token attacks are rejected. Stage 2 runs the same design on Google Cloud with Identity Platform, Agent Runtime, Cloud Run, Cloud KMS and Agent Gateway; results are in `stages/RESULTS.md`. Stage 4 (one real service) is a template.
 
-## What is demo-only
+## Local demo and Google Cloud
 
-- HS256 tokens signed with a shared secret. Use IdP-issued RS256/ES256 tokens (JWKS) and the IdP's token-exchange endpoint (RFC 8693), or Agent Identity auth manager (3-legged OAuth) on GCP.
-- In-memory sessions. Use a persistent session service with the same `(app, user_id, session_id)` scoping.
-- No gateway. On GCP, register the MCP server in Agent Registry and enforce per-tool access with Agent Gateway + IAM (start in dry-run mode).
-- Logging: log hashed user id, session id, tool name and result size, not prompts or tool results.
+| | Local (stage 1) | Google Cloud (stage 2) |
+|---|---|---|
+| User token | HS256, shared secret (demo only) | Identity Platform ID token (RS256) |
+| Downstream token | `auth.exchange_token` | `issuer`, signed with Cloud KMS (ES256, 60 s) |
+| Sessions | in memory | Agent Runtime sessions |
+| Agent -> MCP | not restricted | Cloud Run IAM, or Agent Gateway per tool |
+
+With the shared secret, anyone who holds it can mint a token for any user. Do not use the local mode outside tests.
+
+On Google Cloud the agent's own identity could read every user's sessions: separation between users is done by the relay and the app layer, not by IAM.
