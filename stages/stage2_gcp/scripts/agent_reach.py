@@ -25,7 +25,7 @@ def gcloud(*args):
 def run(name, url, method="GET", **kw):
     idt = gcloud("print-identity-token", f"--audiences={url.split('/', 3)[0]}//{url.split('/', 3)[2]}", "--include-email")
     r = httpx.request(method, url, headers={"X-Serverless-Authorization": f"Bearer {idt}", **kw.pop("headers", {})}, timeout=60, **kw)
-    layer = "app" if "application/json" in r.headers.get("content-type", "") else "Cloud Run IAM"
+    layer = "app" if any(t in r.headers.get("content-type", "") for t in ("json", "event-stream")) else "Cloud Run IAM"
     print(f"{name}: {r.status_code} ({layer})")
 
 

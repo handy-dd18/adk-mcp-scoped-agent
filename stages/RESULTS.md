@@ -19,6 +19,13 @@ Fill one row per check. Keep it factual; it is the evidence for security review 
 | 2026-12-08 | 2 | `user_id` of user-b in the request body | pass | user-a's own data returned |
 | 2026-12-08 | 2 | user-b opens user-a's session through the relay | pass | 404; user-a reopening it: 200 |
 | 2026-12-08 | 2 | No user token / tampered signature / no Google identity | pass | 401 / 401 / 401 (Cloud Run IAM) |
+| 2026-12-08 | 2 | Agent loses `roles/run.invoker` on the MCP server (1 run) | recorded | first 403 after 91 s; 200 again 76 s after restoring. Meanwhile the relay still answered 200: the agent had no MCP tools, the model called tool names that do not exist and said it could not check |
+| 2026-12-08 | 2 | Agent service account calls the services and the issuer | pass | 403 at Cloud Run IAM; a caller that IAM allows but that has no user token gets 401 from the app |
+| 2026-12-08 | 2 | Agent service account calls an MCP tool without a user token | pass | HTTP 200 with `unauthorized: missing bearer token` in the tool result, no data |
+| 2026-12-08 | 2 | Agent service account reads sessions through the Sessions API | **not isolated** | listed sessions of all 3 test users and read their events, tool results included; no JWT in the events. `roles/aiplatform.user` and `roles/aiplatform.sessionUser` at project level |
+| 2026-12-08 | 3 | Search of Cloud Logging (3 hours, all lab services and the agent runtime) | pass | no JWT, tool result, question text or email address; 7 entries with a user id, from a refused session lookup. The search pattern was checked against real ID tokens |
+| 2026-12-08 | 3 | Search of Cloud Trace (3 hours, telemetry on, message capture not set) | pass | no JWT, tool result, question text, user id or email address; span names, tool names and token counts are there |
+| 2026-12-08 | 3 | Failed agent calls with a fake token in `state_delta` / `authorizations` (4 kinds, 1 run each) | **leak in 1 of 4** | a call without `message` returned 400 with the whole input, token included, and left 3 log entries with it. Unknown session, wrong message type and empty user id: none |
 | | 2 | No long-lived keys | | |
 | | 2 | Gateway blocks unlisted tool | | |
 | 2026-12-08 | 3 | Local attack tests | pass (8/8) | same versions as stage 1 |

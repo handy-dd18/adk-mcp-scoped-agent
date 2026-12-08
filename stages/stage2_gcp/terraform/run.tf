@@ -112,6 +112,7 @@ resource "google_cloud_run_v2_service" "relay" {
 locals {
   invokers = local.run == 0 ? {} : {
     agent_mcp  = [google_cloud_run_v2_service.mcp[0].name, "agent"]
+    gw_mcp     = [google_cloud_run_v2_service.mcp[0].name, "invoker"]
     mcp_shop   = [google_cloud_run_v2_service.service["shop"].name, "mcp"]
     mcp_learn  = [google_cloud_run_v2_service.service["learn"].name, "mcp"]
     mcp_issuer = [google_cloud_run_v2_service.issuer[0].name, "mcp"]

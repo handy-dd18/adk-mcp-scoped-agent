@@ -35,6 +35,12 @@ variable "token_mode" {
   }
 }
 
+variable "gw_principal" {
+  type        = string
+  default     = ""
+  description = "principal://... of the agent behind Agent Gateway (Agent Identity). Never commit it."
+}
+
 variable "impersonator" {
   type        = string
   default     = ""

@@ -7,7 +7,7 @@ locals {
 }
 
 resource "google_service_account" "sa" {
-  for_each     = toset(["agent", "mcp", "service", "issuer", "relay", "build"])
+  for_each     = toset(["agent", "mcp", "service", "issuer", "relay", "build", "invoker"])
   account_id   = "${var.prefix}-${each.key}"
   display_name = "Scoped agent ${each.key}"
 }
@@ -93,4 +93,23 @@ resource "google_service_account_iam_member" "impersonate_agent" {
   service_account_id = google_service_account.sa["agent"].name
   role               = "roles/iam.serviceAccountTokenCreator"
   member             = var.impersonator
+}
+
+# The agent behind Agent Gateway runs as its Agent Identity. It may get ID tokens of the invoker
+# account, whose only permission is calling the MCP server.
+resource "google_service_account_iam_member" "gw_agent_uses_invoker" {
+  count              = var.gw_principal == "" ? 0 : 1
+  service_account_id = google_service_account.sa["invoker"].name
+  role               = "roles/iam.serviceAccountOpenIdTokenCreator"
+  member             = var.gw_principal
+}
+
+resource "google_project_iam_member" "gw_agent" {
+  for_each = var.gw_principal == "" ? toset([]) : toset([
+    "roles/aiplatform.user", "roles/aiplatform.sessionUser", "roles/cloudtrace.agent",
+    "roles/logging.logWriter", "roles/serviceusage.serviceUsageConsumer",
+  ])
+  project = var.project_id
+  role    = each.value
+  member  = var.gw_principal
 }

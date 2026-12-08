@@ -1,6 +1,7 @@
 """Deploy the agent to Agent Runtime.   python deploy_agent.py create | update | list | delete
 
 Environment: PROJECT_ID, REGION, PREFIX (from .env), MCP_URL, STAGING_BUCKET, AGENT_SA.
+VARIANT=gw: a second agent that runs as its Agent Identity behind Agent Gateway.
 """
 import os
 import pathlib
@@ -11,7 +12,9 @@ for line in (ROOT / ".env").read_text().splitlines():
     k, _, v = line.partition("=")
     os.environ.setdefault(k, v)
 os.chdir(ROOT / "src")  # extra_packages is relative to this folder
-NAME = f"{os.environ['PREFIX']}-agent"
+GW = os.environ.get("VARIANT") == "gw"
+NAME = f"{os.environ['PREFIX']}-agent" + ("-gw" if GW else "")
+ENGINE_FILE = ROOT / ".lab" / ("engine-gw" if GW else "engine")
 MODEL = os.environ.get("MODEL", "gemini-3.5-flash-lite")
 REQUIREMENTS = [
     "google-cloud-aiplatform[agent_engines]==2.11.0",
@@ -32,6 +35,21 @@ def client():
     )
 
 
+def identity() -> tuple[dict, dict]:
+    """Extra config and environment: a service account, or Agent Identity plus the gateway."""
+    if not GW:
+        return {"service_account": os.environ["AGENT_SA"]}, {}
+    p, r, prefix = (os.environ[k] for k in ("PROJECT_ID", "REGION", "PREFIX"))
+    gateway = f"projects/{p}/locations/{r}/agentGateways/{prefix}-gw"
+    return (
+        {
+            "identity_type": "AGENT_IDENTITY",
+            "agent_gateway_config": {"agent_to_anywhere_config": {"agent_gateway": gateway}},
+        },
+        {"INVOKER_SA": f"{prefix}-invoker@{p}.iam.gserviceaccount.com"},
+    )
+
+
 def create(name=None):
     from google.adk.models import Gemini
     from vertexai.agent_engines import AdkApp
@@ -41,6 +59,7 @@ def create(name=None):
     # The model is served from `global`; sessions stay in REGION.
     model = Gemini(model=MODEL, client_kwargs={"enterprise": True, "location": "global"})
     runtimes = client().runtimes
+    extra, env = identity()
     call = (lambda **kw: runtimes.update(name=name, **kw)) if name else runtimes.create
     runtime = call(
         agent=AdkApp(agent=build_agent(model)),
@@ -51,6 +70,7 @@ def create(name=None):
             "env_vars": {
                 "MCP_URL": os.environ["MCP_URL"],
                 "GOOGLE_CLOUD_AGENT_ENGINE_ENABLE_TELEMETRY": "true",
+                **env,
             },
             "min_instances": 0,
             "max_instances": 1,
@@ -58,9 +78,10 @@ def create(name=None):
             "container_concurrency": 9,
             "labels": {"purpose": os.environ["PREFIX"]},
             "staging_bucket": f"gs://{os.environ['STAGING_BUCKET']}",
-            "service_account": os.environ["AGENT_SA"],
+            **extra,
         },
     )
+    ENGINE_FILE.write_text(runtime.api_resource.name)
     print("ENGINE=" + runtime.api_resource.name)
 
 
@@ -74,4 +95,4 @@ def mine(delete=False):
 
 
 if __name__ == "__main__":
-    {"create": create, "update": lambda: create((ROOT / ".lab" / "engine").read_text().strip()), "list": mine, "delete": lambda: mine(True)}[sys.argv[1]]()
+    {"create": create, "update": lambda: create(ENGINE_FILE.read_text().strip()), "list": mine, "delete": lambda: mine(True)}[sys.argv[1]]()
