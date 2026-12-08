@@ -1,0 +1,1 @@
+# adk-mcp-scoped-agent
