@@ -1,0 +1,16 @@
+{
+  "tools": [
+    {
+      "name": "get_my_shop_usage",
+      "description": "Whether the current user is registered to ShopService and which features they use.",
+      "inputSchema": { "type": "object", "properties": {} },
+      "annotations": { "readOnlyHint": true }
+    },
+    {
+      "name": "get_my_learn_usage",
+      "description": "Whether the current user is registered to LearnService and which features they use.",
+      "inputSchema": { "type": "object", "properties": {} },
+      "annotations": { "readOnlyHint": true }
+    }
+  ]
+}

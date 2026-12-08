@@ -1,0 +1,27 @@
+[project]
+name = "adk-mcp-scoped-agent"
+version = "0.1.0"
+description = "Sample: ADK agent + MCP with per-user scoped access (all data is mock)"
+requires-python = ">=3.11"
+dependencies = [
+  "google-adk>=2.16,<3",
+  "mcp>=2.3,<3",
+  "httpx>=0.28",
+  "PyJWT[crypto]>=2.9",
+  "google-auth[requests]>=2.40",
+  "starlette>=0.40",
+  "uvicorn>=0.30",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.24"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+pythonpath = ["src"]
+testpaths = ["stages"]
+addopts = "--import-mode=importlib"

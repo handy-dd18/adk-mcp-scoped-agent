@@ -1,0 +1,10 @@
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: [build, -f, stages/stage2_gcp/deploy/Dockerfile, -t, "$_IMAGE", .]
+images: ["$_IMAGE"]
+serviceAccount: projects/$PROJECT_ID/serviceAccounts/$_BUILD_SA
+options:
+  logging: CLOUD_LOGGING_ONLY
+substitutions:
+  _IMAGE: ""
+  _BUILD_SA: ""
